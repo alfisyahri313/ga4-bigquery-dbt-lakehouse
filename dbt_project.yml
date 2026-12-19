@@ -1,0 +1,70 @@
+name: 'ga4_bigquery_dbt_lakehouse'
+version: '1.0.0'
+config-version: 2
+
+profile: 'ga4_bigquery_dbt_lakehouse'
+
+model-paths: ["models"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+require-dbt-version: [">=1.7.0", "<2.0.0"]
+
+vars:
+  # Default window matches bigquery-public-data.ga4_obfuscated_sample_ecommerce (2020-11-01 to 2021-01-31)
+  start_date: '20201101'
+  end_date: '20210131'
+  # Reprocess the last N days on incremental runs to capture late-arriving hits and cross-midnight sessions
+  incremental_lookback_days: 3
+  # Calendar spine bounds for dim_date
+  date_spine_start: '2020-10-01'
+  date_spine_end: '2021-12-31'
+  # Fallback foreign key in dim_campaigns for unmatched traffic
+  unmapped_campaign_sk: '__unmapped__'
+  # BigQuery Sandbox enforces a 60-day partition expiration that silently drops 2020-2021
+  # partitions on write. Keep true on billed BigQuery; pass false on BigQuery Sandbox.
+  use_date_partitioning: true
+
+models:
+  ga4_bigquery_dbt_lakehouse:
+    staging:
+      +materialized: view
+      +schema: staging
+      +tags: ["staging"]
+    intermediate:
+      +materialized: view
+      +schema: intermediate
+      +tags: ["intermediate"]
+    marts:
+      +materialized: table
+      +schema: marts
+      +tags: ["marts"]
+
+seeds:
+  ga4_bigquery_dbt_lakehouse:
+    +schema: seeds
+    +tags: ["seeds"]
+    crm_campaigns:
+      +column_types:
+        campaign_id: string
+        source: string
+        medium: string
+        campaign_name: string
+        channel_group: string
+        campaign_tier: string
+        owner_team: string
+        monthly_budget_usd: float64
+        is_active: bool
+        updated_at: timestamp
+
+snapshots:
+  ga4_bigquery_dbt_lakehouse:
+    +schema: snapshots
+    +tags: ["snapshots"]

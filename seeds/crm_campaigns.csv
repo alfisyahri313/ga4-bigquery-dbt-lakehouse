@@ -1,0 +1,11 @@
+campaign_id,source,medium,campaign_name,channel_group,campaign_tier,owner_team,monthly_budget_usd,is_active,updated_at
+CMP-001,(direct),(none),(direct),Direct,core,brand_team,0.00,true,2020-10-01 00:00:00
+CMP-002,google,organic,(organic),Organic Search,core,seo_team,0.00,true,2020-10-01 00:00:00
+CMP-003,google,cpc,<Other>,Paid Search,tier_1,acquisition_team,12000.00,true,2020-10-01 00:00:00
+CMP-004,google,cpc,(organic),Paid Search,tier_2,acquisition_team,4500.00,true,2020-10-01 00:00:00
+CMP-005,<Other>,referral,(referral),Referral,tier_2,partnerships_team,1500.00,true,2020-10-01 00:00:00
+CMP-006,shop.googlemerchandisestore.com,referral,(referral),Referral,internal,merch_ops,0.00,true,2020-10-01 00:00:00
+CMP-007,<Other>,<Other>,<Other>,Other,tier_3,growth_ops,2000.00,true,2020-10-01 00:00:00
+CMP-008,(data deleted),(data deleted),(data deleted),Unattributed,system,data_platform,0.00,true,2020-10-01 00:00:00
+CMP-009,newsletter,email,seasonal_promo,Email,tier_1,lifecycle_team,3000.00,false,2020-10-01 00:00:00
+CMP-010,social_example,paid_social,product_launch,Paid Social,tier_2,acquisition_team,5000.00,false,2020-10-01 00:00:00

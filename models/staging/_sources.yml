@@ -1,0 +1,33 @@
+version: 2
+
+sources:
+  - name: ga4
+    description: >
+      Google Analytics 4 obfuscated sample ecommerce dataset hosted on BigQuery Public Data.
+      Contains daily sharded event tables from 2020-11-01 through 2021-01-31.
+      Source freshness checks are omitted because the public dataset is a static historical export.
+    database: bigquery-public-data
+    schema: ga4_obfuscated_sample_ecommerce
+    tables:
+      - name: events
+        identifier: events_*
+        description: >
+          Sharded GA4 raw event exports (one row per event hit, with nested event_params
+          and items arrays). Pruned via _TABLE_SUFFIX using dbt vars start_date and end_date.
+        columns:
+          - name: event_date
+            description: Event date in YYYYMMDD string format (property timezone).
+            tests:
+              - not_null
+          - name: event_timestamp
+            description: Event timestamp in microseconds since Unix epoch (UTC).
+            tests:
+              - not_null
+          - name: event_name
+            description: Name of the logged GA4 event.
+            tests:
+              - not_null
+          - name: user_pseudo_id
+            description: Pseudonymous client identifier for the user/device.
+            tests:
+              - not_null

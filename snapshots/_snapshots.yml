@@ -1,0 +1,28 @@
+version: 2
+
+snapshots:
+  - name: snap_crm_campaigns
+    description: >
+      SCD Type 2 snapshot tracking historical changes to campaign metadata
+      (channel_group, campaign_tier, monthly_budget_usd, is_active) from stg_crm__campaigns.
+      Uses timestamp strategy on updated_at with hard-delete invalidation enabled.
+    columns:
+      - name: dbt_scd_id
+        description: Unique surrogate key for each historical version of a campaign record.
+        tests:
+          - unique
+          - not_null
+      - name: campaign_id
+        description: Business key linking versions of the same campaign.
+        tests:
+          - not_null
+      - name: dbt_valid_from
+        description: Timestamp when this campaign version became effective.
+        tests:
+          - not_null
+      - name: dbt_valid_to
+        description: Timestamp when this campaign version was superseded (NULL for current version).
+      - name: dbt_updated_at
+        description: Source updated_at timestamp captured by the snapshot.
+        tests:
+          - not_null

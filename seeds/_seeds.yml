@@ -1,0 +1,68 @@
+version: 2
+
+seeds:
+  - name: crm_campaigns
+    description: >
+      Synthetic CRM and campaign metadata lookup aligned with traffic source patterns
+      observed in bigquery-public-data.ga4_obfuscated_sample_ecommerce.
+      All budgets, tiers, and team assignments are illustrative synthetic data.
+    columns:
+      - name: campaign_id
+        description: Unique business identifier for the synthetic campaign record.
+        tests:
+          - unique
+          - not_null
+      - name: source
+        description: Traffic source string matched against GA4 traffic_source.source.
+        tests:
+          - not_null
+      - name: medium
+        description: Traffic medium string matched against GA4 traffic_source.medium.
+        tests:
+          - not_null
+      - name: campaign_name
+        description: Traffic campaign name matched against GA4 traffic_source.name.
+        tests:
+          - not_null
+      - name: channel_group
+        description: Standardized marketing channel grouping.
+        tests:
+          - not_null
+          - accepted_values:
+              values:
+                - Direct
+                - Organic Search
+                - Paid Search
+                - Referral
+                - Email
+                - Paid Social
+                - Other
+                - Unattributed
+      - name: campaign_tier
+        description: Synthetic priority/spend tier assigned by CRM operations.
+        tests:
+          - not_null
+          - accepted_values:
+              values:
+                - tier_1
+                - tier_2
+                - tier_3
+                - core
+                - internal
+                - system
+      - name: owner_team
+        description: Generic team name responsible for managing the campaign.
+        tests:
+          - not_null
+      - name: monthly_budget_usd
+        description: Synthetic monthly planned budget in USD.
+        tests:
+          - not_null
+      - name: is_active
+        description: Whether the campaign is marked active in the CRM source.
+        tests:
+          - not_null
+      - name: updated_at
+        description: Source record modification timestamp driving SCD Type 2 snapshotting.
+        tests:
+          - not_null

@@ -1,0 +1,194 @@
+version: 2
+
+models:
+  - name: fct_events
+    description: >
+      Incremental fact table of deduplicated GA4 events partitioned by event_date and
+      clustered by event_name, session_key, and user_pseudo_id. Uses merge strategy
+      with a configurable lookback window for late-arriving hits.
+    columns:
+      - name: event_sk
+        description: Unique surrogate key for each deduplicated GA4 event.
+        tests:
+          - unique
+          - not_null
+      - name: event_date
+        description: Event date partition column (UTC/property date).
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_date')
+              field: date_day
+      - name: event_name
+        description: Name of the GA4 event.
+        tests:
+          - not_null
+      - name: user_pseudo_id
+        description: Pseudonymous user identifier.
+        tests:
+          - not_null
+
+  - name: fct_sessions
+    description: >
+      Incremental session fact table combining engagement metrics, ecommerce funnel
+      milestones, and point-in-time SCD Type 2 campaign attribution. Partitioned by
+      session_date and clustered by channel_group, device_category, and user_pseudo_id.
+    columns:
+      - name: session_key
+        description: Unique session surrogate key (user_pseudo_id + ga_session_id).
+        tests:
+          - unique
+          - not_null
+      - name: session_date
+        description: Session start date partition column.
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_date')
+              field: date_day
+      - name: user_pseudo_id
+        description: Foreign key to dim_users.
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_users')
+              field: user_pseudo_id
+      - name: campaign_sk
+        description: Foreign key to the SCD Type 2 campaign version active at session start.
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_campaigns')
+              field: campaign_sk
+      - name: funnel_stage_reached
+        description: Furthest ecommerce funnel step completed in the session.
+        tests:
+          - not_null
+          - accepted_values:
+              values:
+                - browsing
+                - view_item
+                - add_to_cart
+                - begin_checkout
+                - add_payment_info
+                - purchase
+
+  - name: fct_orders
+    description: >
+      Incremental purchase order fact table at one row per order, enriched with
+      pre-aggregated item counts/revenue and point-in-time campaign attribution.
+      Partitioned by order_date and clustered by channel_group and user_pseudo_id.
+    columns:
+      - name: transaction_key
+        description: Unique order key (transaction_id, falling back to event_sk when absent).
+        tests:
+          - unique
+          - not_null
+      - name: event_sk
+        description: Source purchase event key from int_ga4__events_deduped.
+        tests:
+          - unique
+          - not_null
+      - name: session_key
+        description: Foreign key to fct_sessions (nullable when purchase lacks ga_session_id).
+        tests:
+          - relationships:
+              to: ref('fct_sessions')
+              field: session_key
+              config:
+                where: "session_key is not null"
+      - name: user_pseudo_id
+        description: Foreign key to dim_users.
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_users')
+              field: user_pseudo_id
+      - name: order_date
+        description: Order date partition column.
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_date')
+              field: date_day
+      - name: campaign_sk
+        description: Foreign key to dim_campaigns effective at the order's session start.
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_campaigns')
+              field: campaign_sk
+      - name: purchase_revenue_usd
+        description: Order-level purchase revenue in USD from GA4 ecommerce struct.
+        tests:
+          - not_null
+
+  - name: dim_users
+    description: >
+      User dimension at one row per user_pseudo_id summarizing first-touch acquisition
+      attributes, session engagement totals, and lifetime purchasing behavior.
+    columns:
+      - name: user_pseudo_id
+        description: Unique pseudonymous user primary key.
+        tests:
+          - unique
+          - not_null
+      - name: first_seen_date
+        description: Earliest observed session or order date for the user.
+        tests:
+          - not_null
+      - name: lifetime_sessions
+        description: Total number of sessions recorded for the user.
+        tests:
+          - not_null
+      - name: lifetime_orders
+        description: Total number of completed purchase orders.
+        tests:
+          - not_null
+      - name: is_purchaser
+        description: True when lifetime_orders > 0.
+        tests:
+          - not_null
+
+  - name: dim_date
+    description: >
+      Calendar date spine generated via BigQuery GENERATE_DATE_ARRAY covering the
+      configured date_spine_start through date_spine_end window.
+    columns:
+      - name: date_day
+        description: Calendar date primary key.
+        tests:
+          - unique
+          - not_null
+      - name: date_key_int
+        description: Integer surrogate key in YYYYMMDD format.
+        tests:
+          - unique
+          - not_null
+      - name: is_weekend
+        description: True for Saturday and Sunday.
+        tests:
+          - not_null
+
+  - name: dim_campaigns
+    description: >
+      SCD Type 2 campaign dimension sourced from snap_crm_campaigns, including a
+      synthetic '__unmapped__' fallback member so fact foreign-key tests always hold.
+    columns:
+      - name: campaign_sk
+        description: Unique surrogate key for a campaign version (or '__unmapped__').
+        tests:
+          - unique
+          - not_null
+      - name: campaign_id
+        description: Business identifier linking historical versions of the same campaign.
+        tests:
+          - not_null
+      - name: channel_group
+        description: Standardized marketing channel grouping.
+        tests:
+          - not_null
+      - name: is_current_version
+        description: True for the currently active SCD Type 2 version.
+        tests:
+          - not_null

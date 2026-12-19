@@ -1,0 +1,98 @@
+version: 2
+
+models:
+  - name: int_ga4__events_deduped
+    description: >
+      Deduplicated GA4 events at one row per event_sk. Resolves duplicate SDK hits by
+      retaining the record with the latest event_server_timestamp_offset.
+    columns:
+      - name: event_sk
+        description: Unique composite surrogate key for the deduplicated event.
+        tests:
+          - unique
+          - not_null
+      - name: event_date
+        description: Parsed event date.
+        tests:
+          - not_null
+      - name: event_name
+        description: GA4 event name.
+        tests:
+          - not_null
+      - name: user_pseudo_id
+        description: Pseudonymous user identifier.
+        tests:
+          - not_null
+
+  - name: int_ga4__sessions
+    description: >
+      Sessionized GA4 behavior at one row per session_key. Excludes events with NULL
+      ga_session_id so unrelated hits cannot merge into a synthetic session.
+    columns:
+      - name: session_key
+        description: Unique session surrogate key (user_pseudo_id + ga_session_id).
+        tests:
+          - unique
+          - not_null
+      - name: user_pseudo_id
+        description: Pseudonymous user identifier.
+        tests:
+          - not_null
+      - name: session_date
+        description: UTC calendar date when the session started.
+        tests:
+          - not_null
+      - name: session_start_ts
+        description: Earliest event timestamp in the session.
+        tests:
+          - not_null
+      - name: session_end_ts
+        description: Latest event timestamp in the session.
+        tests:
+          - not_null
+      - name: session_duration_seconds
+        description: Elapsed seconds between session start and end (non-negative).
+        tests:
+          - not_null
+
+  - name: int_ga4__session_funnel
+    description: >
+      Ecommerce funnel milestones, step counts, first-occurrence timestamps, and
+      purchase revenue rolled up to one row per session_key.
+    columns:
+      - name: session_key
+        description: Unique session surrogate key.
+        tests:
+          - unique
+          - not_null
+      - name: funnel_stage_reached
+        description: Furthest ecommerce funnel step observed during the session.
+        tests:
+          - not_null
+          - accepted_values:
+              values:
+                - browsing
+                - view_item
+                - add_to_cart
+                - begin_checkout
+                - add_payment_info
+                - purchase
+
+  - name: int_ga4__attribution_joined
+    description: >
+      Enriches sessionized behavior and funnel milestones with point-in-time (as-of)
+      CRM campaign metadata from the SCD Type 2 snapshot snap_crm_campaigns.
+    columns:
+      - name: session_key
+        description: Unique session surrogate key.
+        tests:
+          - unique
+          - not_null
+      - name: campaign_sk
+        description: Foreign key referencing dim_campaigns.campaign_sk (or '__unmapped__').
+        tests:
+          - not_null
+      - name: channel_group
+        description: Channel grouping effective at session_start_ts.
+        tests:
+          - not_null

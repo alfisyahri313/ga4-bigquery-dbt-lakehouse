@@ -1,0 +1,4 @@
+dbt-core>=1.7.0,<1.10.0
+dbt-bigquery>=1.7.0,<1.10.0
+sqlfluff>=3.0.0,<4.0.0
+sqlfluff-templater-dbt>=3.0.0,<4.0.0

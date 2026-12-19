@@ -1,0 +1,96 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  # Required if you enable the Workload Identity Federation step below:
+  # id-token: write
+
+env:
+  PYTHON_VERSION: "3.11"
+  DBT_PROFILES_DIR: ${{ github.workspace }}/.ci_profiles
+
+jobs:
+  lint-and-parse:
+    name: SQLFluff Lint, dbt Parse & Compile
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Create temporary CI dbt profile
+        run: |
+          mkdir -p "$DBT_PROFILES_DIR"
+          cat <<'EOF' > "$DBT_PROFILES_DIR/profiles.yml"
+          ga4_bigquery_dbt_lakehouse:
+            target: ci
+            outputs:
+              ci:
+                type: bigquery
+                method: oauth
+                project: ci-placeholder-project
+                dataset: dbt_ci
+                location: US
+                threads: 4
+                timeout_seconds: 300
+                priority: interactive
+                maximum_bytes_billed: 1073741824
+          EOF
+
+      - name: Install dbt packages
+        run: dbt deps --profiles-dir "$DBT_PROFILES_DIR"
+
+      - name: Parse dbt project
+        run: dbt parse --profiles-dir "$DBT_PROFILES_DIR" --target ci
+
+      # -----------------------------------------------------------------------
+      # Optional: Authenticated BigQuery CI (compile, SQLFluff dbt templater,
+      # and ephemeral dataset build) via Workload Identity Federation.
+      # dbt-bigquery attempts GCP authentication during both `dbt compile` and
+      # `sqlfluff lint` when using `templater = dbt`.
+      #
+      # Configure these repository variables in GitHub Settings:
+      #   vars.GCP_WIF_PROVIDER      (projects/.../workloadIdentityPools/.../providers/...)
+      #   vars.GCP_SERVICE_ACCOUNT   (dbt-ci@your-project.iam.gserviceaccount.com)
+      #   vars.GCP_PROJECT_ID        (your-gcp-project-id)
+      # Also uncomment `id-token: write` in `permissions:` above.
+      # -----------------------------------------------------------------------
+      # - name: Authenticate to Google Cloud via Workload Identity Federation
+      #   uses: google-github-actions/auth@v2
+      #   with:
+      #     workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+      #     service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+      #
+      # - name: Compile dbt SQL
+      #   run: dbt compile --profiles-dir "$DBT_PROFILES_DIR" --target ci
+      #
+      # - name: Lint SQL with SQLFluff (reads DBT_PROFILES_DIR from env)
+      #   run: sqlfluff lint models/ macros/ tests/ snapshots/
+      #
+      # - name: Build & test ephemeral CI dataset (small date window)
+      #   run: |
+      #     dbt build \
+      #       --profiles-dir "$DBT_PROFILES_DIR" \
+      #       --target ci \
+      #       --vars '{"start_date": "20210125", "end_date": "20210131"}'
+
+      - name: Clean up temporary CI profile
+        if: always()
+        run: rm -rf "$DBT_PROFILES_DIR"

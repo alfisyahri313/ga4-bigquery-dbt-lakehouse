@@ -1,0 +1,113 @@
+version: 2
+
+models:
+  - name: stg_ga4__events
+    description: >
+      One row per raw GA4 event within the configured start_date/end_date shard window.
+      Flattens nested event_params, device, geo, traffic_source, and ecommerce structs
+      while keeping items[] in stg_ga4__event_items to avoid row fan-out.
+    columns:
+      - name: event_sk
+        description: >
+          Deterministic composite event fingerprint. Tested not_null here because raw GA4
+          exports may contain duplicate hits; uniqueness is enforced in int_ga4__events_deduped.
+        tests:
+          - not_null
+      - name: session_key
+        description: Surrogate key combining user_pseudo_id and ga_session_id (NULL when ga_session_id is missing).
+      - name: event_date
+        description: Parsed event date.
+        tests:
+          - not_null
+      - name: event_ts
+        description: Event timestamp in UTC.
+        tests:
+          - not_null
+      - name: event_name
+        description: GA4 event name.
+        tests:
+          - not_null
+      - name: user_pseudo_id
+        description: Pseudonymous user identifier.
+        tests:
+          - not_null
+      - name: engagement_time_msec
+        description: Engagement duration reported by the event in milliseconds (defaults to 0).
+        tests:
+          - not_null
+      - name: traffic_source
+        description: Normalized lower-case traffic source.
+        tests:
+          - not_null
+      - name: traffic_medium
+        description: Normalized lower-case traffic medium.
+        tests:
+          - not_null
+      - name: traffic_campaign
+        description: Normalized lower-case campaign name.
+        tests:
+          - not_null
+
+  - name: stg_ga4__event_items
+    description: >
+      One row per item attached to a GA4 event. Unnested separately from stg_ga4__events
+      to preserve event grain and deduplicated consistently on (event_sk, item_index).
+    columns:
+      - name: event_item_sk
+        description: Unique surrogate key for an item within a deduplicated event.
+        tests:
+          - unique
+          - not_null
+      - name: event_sk
+        description: Event key matching stg_ga4__events and int_ga4__events_deduped.
+        tests:
+          - not_null
+      - name: item_index
+        description: Zero-based offset position of the item inside the raw GA4 items array.
+        tests:
+          - not_null
+      - name: event_date
+        description: Parsed event date.
+        tests:
+          - not_null
+      - name: item_quantity
+        description: Item quantity (defaults to 0 when omitted).
+        tests:
+          - not_null
+
+  - name: stg_crm__campaigns
+    description: >
+      Normalized wrapper around the synthetic crm_campaigns seed with lower-cased, trimmed
+      traffic join keys feeding snap_crm_campaigns.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - source
+            - medium
+            - campaign_name
+    columns:
+      - name: campaign_id
+        description: Unique synthetic campaign business key.
+        tests:
+          - unique
+          - not_null
+      - name: source
+        description: Normalized traffic source join key.
+        tests:
+          - not_null
+      - name: medium
+        description: Normalized traffic medium join key.
+        tests:
+          - not_null
+      - name: campaign_name
+        description: Normalized traffic campaign join key.
+        tests:
+          - not_null
+      - name: channel_group
+        description: Standardized marketing channel grouping.
+        tests:
+          - not_null
+      - name: updated_at
+        description: Modification timestamp driving SCD Type 2 snapshotting.
+        tests:
+          - not_null
